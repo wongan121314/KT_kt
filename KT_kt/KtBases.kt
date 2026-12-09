@@ -8,9 +8,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
-
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.launch
 
 open class KtActivity : Activity() {
 
@@ -20,8 +22,6 @@ open class KtActivity : Activity() {
         KtContext.context = applicationContext
 
         KtThemeManager.attach(this)
-
-        actionBar?.hide()
 
         onCreate()
     }
@@ -48,6 +48,49 @@ open class KtActivity : Activity() {
         )
     }
 
+}
+
+open class KtComponentActivity : ComponentActivity() {
+
+    final override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        KtContext.context = applicationContext
+        KtThemeManager.attach(this)
+
+        onCreate()
+
+        lifecycleScope.launch {
+            onCreateAsync()
+        }
+    }
+
+    open fun onCreate() {
+        // UI initialization
+    }
+
+    open suspend fun onCreateAsync() {
+        // Asynchronous initialization
+    }
+
+    override fun onDestroy() {
+        KtThemeManager.detach(this)
+        super.onDestroy()
+    }
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        KtActivityResultManager.onActivityResult(
+            this,
+            requestCode,
+            resultCode,
+            data
+        )
+    }
 }
 
 /*

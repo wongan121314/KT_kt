@@ -1,71 +1,69 @@
 
-package com.myapp
+package com.example.myapp
 
 import android.graphics.Color
+import android.net.Uri
 import com.KT_kt.*
 
-class MainActivity : KtActivity() {
+private val files = mutableListOf<Uri>()
 
-    override fun onCreate() {
-        //configure your themes
-        val (theme, setTheme) = ktTheme().apply {
-            setStyle["primaryBgTheme"](Color.GREEN, Color.BLUE)
-            setStyle["primaryTxtTheme"](Color.WHITE, Color.BLACK)
-        }
+class MainActivity : KtComponentActivity() {
 
-        // toggle
-        val nameToggle = ktToggle("james", "john")
+    override suspend fun onCreateAsync() {
 
-        // counter
-        val numcount = ktCounter(mutableListOf(1, 2, 3, 4, 5))
-        //set theme mode: stystem(),day(),night()
-        setTheme.system()
-        super.onCreate()
+        val server = KtHttpServer()
+        server.register(Server())
 
+        ktToast("app started").show()
         setContentView(
-
-            ktConstraintLayout().apply {
+            ktConstraintLayout {
                 layHeight = FULL
                 layWidth = FULL
-                setBackgroundColor(theme.primary)
+
                 addViews(
-                    // HEADER
-                    ktTextView("KT_kt lib testing: using ktContaintLayout,stringId,ktToggle,ktCounter") {
-                        id = stringId("header")
-                        setTextColor(theme["primaryTxtTheme"])
-                        setBackgroundColor(theme["primaryBgTheme"])
-                        setTextSize(13.sp)
+                    ktTextView("""
+                    **Features and concepts used**
+
+                    - `KtComponentActivity`
+                    - `suspend onCreateAsync()`
+                    - `ktTextView` and `ktButton`
+                    - `.uriToFile()`
+                    - `ktIntent` and `filePicker`
+                    - `KtHttpServer`
+                    - `@Http.get` route annotations
+                    - `KtHttpResponse` and `KtHttpBinaryResponse`
+
+                    **What the app demonstrates:**
+                    - Building an Android UI using your custom Kotlin framework.
+                    - Selecting files using the file picker.
+                    - Converting Android content URIs into local files.
+                    - Creating HTTP endpoints.
+                    - Serving selected files through an HTTP server for browser access.
+                    """).apply {
+                        id = stringId("txt")
                         topToTop = PARENT_ID
                         startToStart = PARENT_ID
                         endToEnd = PARENT_ID
-                        topMargin = 5.dp
-                        //bottomToBottom = PARENT_ID
 
+                        setTextColor(Color.CYAN)
                     },
-                    ktButton("testing ktToggle") {
-                        id = stringId("btn1")
-                        setTextColor(theme["primaryTxtTheme"])
-                        setBackgroundColor(theme["primaryBgTheme"])
-                        setTextSize(23.sp)
-                        topToTop = stringId("header")
-                        startToStart = PARENT_ID
-                        endToEnd = PARENT_ID
-                        bottomToBottom = stringId("btn2")
-                        setOnClickListener {
-                            text = nameToggle.toggle()
-                        }
-                    },
-                    ktButton("testing ktCounter") {
-                        id = stringId("btn2")
-                        setTextColor(theme["primaryTxtTheme"])
-                        setBackgroundColor(theme["primaryBgTheme"])
-                        setTextSize(23.sp)
-                        topToTop = stringId("btn1")
+                    ktButton("select audio file and start a local server").apply {
+                        id = stringId("btn")
+                        topToBottom = stringId("txt")
                         startToStart = PARENT_ID
                         endToEnd = PARENT_ID
                         bottomToBottom = PARENT_ID
+
                         setOnClickListener {
-                            text = numcount.count().toString()
+                            ktIntent {
+                                pickFile("audio/*")
+
+                                setOnResultListener { result ->
+                                    ktToast(result.uris.count().toString()).show()
+                                    files.addAll(result.uris)
+                                }
+                            }.startForResult()
+                            server.start(8000)
                         }
                     }
                 )
@@ -73,5 +71,39 @@ class MainActivity : KtActivity() {
         )
 
     }
+}
 
+class Server {
+
+    @Http.get("/")
+    fun main(): KtHttpResponse {
+        return KtHttpResponse(
+            body = """
+                <h1 style="color:red">Audio Player</h1>
+                <hr/>
+                <u>Hello again</u>
+                <br/><br/>
+                    
+                <audio controls>
+                    <source src="/audio" type="audio/mpeg">
+                    Your browser does not support audio.
+                </audio>
+                <br/>
+                <a href="/audio" target="_blank" download>Open audio</a>
+            """.trimIndent(),
+            contentType = "text/html; charset=utf-8"
+        )
+    }
+
+    @Http.get("/audio")
+    fun audio(): KtHttpBinaryResponse {
+        val file = files[0].uriToFile()!!
+
+        return KtHttpBinaryResponse(
+            bytes = file.readBytes(),
+            contentType = "audio/mpeg",
+            fileName = file.name,
+            disposition = "inline"
+        )
+    }
 }

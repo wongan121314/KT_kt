@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>v2 - Android Project Generator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip for generating downloadable project ZIP archives -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            925: '#0a0f1d',
+                            950: '#060913',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Custom subtle scrollbars for code preview & file tree */
+
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(71, 85, 105, 0.6);
+            border-radius: 9999px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.85);
+        }
+    </style>
+</head>
+
+<body
+    class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen selection:bg-indigo-500/30 selection:text-indigo-200">
+    <!-- Background Ambient Glow -->
+    <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div class="absolute -top-40 left-1/4 w-96 h-96 bg-indigo-600/15 rounded-full blur-3xl"></div>
+        <div class="absolute top-1/3 right-1/4 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Toast Notification Container (replaces alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header -->
+    <header class="border-b border-slate-800/80 bg-slate-925/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div
+                    class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+                    <!-- Android / Cube SVG Icon -->
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2"
+                        viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Android Project Generator
+                        </h1>
+                        <span
+                            class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            AGP 8.13.2 · Kotlin 2.2.20
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">Generates Gradle KTS project &amp; GitHub Actions workflow ready
+                        for Drop → Build</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div
+                    class="hidden md:flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5">
+                    <span class="text-xs text-slate-400">Project ID:</span>
+                    <code id="header-project-id"
+                        class="text-xs font-mono font-semibold text-indigo-400">project_------</code>
+                    <button id="btn-regen-id" type="button" title="Regenerate Project ID"
+                        class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                    </button>
+                </div>
+
+                <button id="btn-download-zip" type="button"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 shadow-lg shadow-indigo-600/25 transition active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Download ZIP</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT COLUMN: CONFIGURATION FORM (5 cols) -->
+            <section
+                class="lg:col-span-5 bg-slate-900/75 border border-slate-800/90 rounded-2xl p-5 sm:p-6 shadow-xl backdrop-blur-sm space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+                    <div>
+                        <h2 class="text-base font-semibold text-white">Project Configuration</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Configure module, SDK targets, toolchain, and namespace
+                        </p>
+                    </div>
+                    <button id="btn-reset-defaults" type="button"
+                        class="text-xs text-slate-400 hover:text-indigo-400 font-medium px-2.5 py-1.5 rounded-lg hover:bg-slate-800/80 transition">
+                        Reset Defaults
+                    </button>
+                </div>
+
+                <!-- Mobile Project ID Bar -->
+                <div
+                    class="flex md:hidden items-center justify-between bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-400">Project ID:</span>
+                        <code id="mobile-project-id"
+                            class="text-xs font-mono font-semibold text-indigo-400">project_------</code>
+                    </div>
+                    <button id="btn-regen-id-mobile" type="button"
+                        class="text-xs text-slate-300 hover:text-white bg-slate-800 px-2.5 py-1 rounded-lg transition">
+                        New ID
+                    </button>
+                </div>
+
+                <!-- 1. Project Type -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Project
+                        Type</label>
+                    <div class="grid grid-cols-2 gap-2.5" id="project-type-group">
+                        <button type="button" data-value="Application"
+                            class="type-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-sm font-medium transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                            </svg>
+                            <span>Application</span>
+                        </button>
+                        <button type="button" data-value="Library"
+                            class="type-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-sm font-medium transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z" />
+                            </svg>
+                            <span>Library</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. Application / Library Name -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label id="label-app-name" for="input-app-name"
+                            class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            Application Name <span class="text-rose-400">*</span>
+                        </label>
+                        <span id="error-app-name" class="text-xs text-rose-400 hidden">Name is required</span>
+                    </div>
+                    <input id="input-app-name" type="text" value="My Android App" placeholder="e.g. My Android App"
+                        class="w-full rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" />
+                </div>
+
+                <!-- 3. Package Name -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="input-package-name"
+                            class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            Package Name <span class="text-rose-400">*</span>
+                        </label>
+                        <span id="package-status" class="text-xs font-mono text-emerald-400">Valid package</span>
+                    </div>
+                    <input id="input-package-name" type="text" value="com.example.myapp" placeholder="com.example.myapp"
+                        spellcheck="false"
+                        class="w-full rounded-xl bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition" />
+                    <p id="error-package-name" class="text-xs text-rose-400 mt-1.5 hidden">
+                        Invalid package name. Must have at least two dot-separated identifiers (e.g. <code
+                            class="font-mono">com.example.myapp</code>).
+                    </p>
+                </div>
+
+                <!-- 4. Language -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Programming
+                        Language</label>
+                    <div class="grid grid-cols-2 gap-2.5" id="language-group">
+                        <button type="button" data-value="Kotlin"
+                            class="lang-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-sm font-medium transition">
+                            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                            <span>Kotlin</span>
+                        </button>
+                        <button type="button" data-value="Java"
+                            class="lang-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border text-sm font-medium transition">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <span>Java</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5. SDK Versions Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <!-- Minimum SDK -->
+                    <div>
+                        <label for="select-min-sdk"
+                            class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                            Min SDK
+                        </label>
+                        <select id="select-min-sdk"
+                            class="w-full rounded-xl bg-slate-950/90 border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"></select>
+                    </div>
+
+                    <!-- Compile SDK -->
+                    <div>
+                        <label for="select-compile-sdk"
+                            class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                            Compile SDK
+                        </label>
+                        <select id="select-compile-sdk"
+                            class="w-full rounded-xl bg-slate-950/90 border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"></select>
+                    </div>
+
+                    <!-- Target SDK (shown for Application, auto-set to Compile SDK for Library) -->
+                    <div id="target-sdk-wrapper">
+                        <label for="select-target-sdk"
+                            class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                            Target SDK
+                        </label>
+                        <select id="select-target-sdk"
+                            class="w-full rounded-xl bg-slate-950/90 border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"></select>
+                    </div>
+                </div>
+
+                <!-- 6. Java & Gradle Versions -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="select-java-version"
+                            class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                            Java / JDK Version
+                        </label>
+                        <select id="select-java-version"
+                            class="w-full rounded-xl bg-slate-950/90 border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"></select>
+                    </div>
+
+                    <div>
+                        <label for="select-gradle-version"
+                            class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                            Gradle Version
+                        </label>
+                        <select id="select-gradle-version"
+                            class="w-full rounded-xl bg-slate-950/90 border border-slate-800 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition"></select>
+                    </div>
+                </div>
+
+                <!-- Generate / Download Action Card -->
+                <div class="pt-2">
+                    <button id="btn-generate-download" type="button"
+                        class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-40 disabled:pointer-events-none">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span id="btn-generate-text">Generate &amp; Download project_------.zip</span>
+                    </button>
+                    <p class="text-[11px] text-slate-400 text-center mt-2">
+                        Archive contains <code class="text-slate-300 font-mono">project_xxxxxx/</code> &amp; <code
+                            class="text-slate-300 font-mono">.github/workflows/project_xxxxxx.yaml</code> at root.
+                    </p>
+                </div>
+            </section>
+
+            <!-- RIGHT COLUMN: SUMMARY + FILE EXPLORER & CODE PREVIEW (7 cols) -->
+            <section class="lg:col-span-7 flex flex-col gap-6">
+
+                <!-- Console Summary Card (Exact match of Python's PROJECT GENERATED SUCCESSFULLY block) -->
+                <div class="bg-slate-900/75 border border-slate-800/90 rounded-2xl p-5 shadow-xl backdrop-blur-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <h2 class="text-sm font-semibold text-white">Generated Project Summary</h2>
+                        </div>
+                        <button id="btn-copy-summary" type="button"
+                            class="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-800 px-2.5 py-1 rounded-lg transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            <span>Copy Summary</span>
+                        </button>
+                    </div>
+                    <pre id="summary-output"
+                        class="bg-slate-950/90 border border-slate-800/80 rounded-xl p-3.5 text-xs font-mono text-emerald-300/95 overflow-x-auto leading-relaxed"></pre>
+                </div>
+
+                <!-- File Explorer & Code Preview Card -->
+                <div
+                    class="bg-slate-900/75 border border-slate-800/90 rounded-2xl shadow-xl backdrop-blur-sm overflow-hidden flex flex-col">
+                    <!-- Top Bar -->
+                    <div
+                        class="px-4 sm:px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor"
+                                stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                            </svg>
+                            <span id="active-file-path" class="text-xs sm:text-sm font-mono text-slate-200 truncate">
+                                project_------/settings.gradle.kts
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <span id="active-file-size"
+                                class="text-[11px] font-mono text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-md">
+                                0 B
+                            </span>
+                            <button id="btn-copy-file" type="button"
+                                class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                                <span>Copy File</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Split File Tree + Code Viewer -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 min-h-[420px]">
+                        <!-- File List Sidebar -->
+                        <div
+                            class="md:col-span-5 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-950/50 p-2.5 overflow-y-auto max-h-[240px] md:max-h-[480px]">
+                            <div
+                                class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 px-2.5 py-1.5">
+                                Generated Files (7)
+                            </div>
+                            <div id="file-list" class="space-y-1 mt-1"></div>
+                        </div>
+
+                        <!-- Code Content Pane -->
+                        <div class="md:col-span-7 bg-slate-950/90 p-4 overflow-auto max-h-[480px]">
+                            <pre id="code-preview"
+                                class="text-xs font-mono text-slate-200 leading-relaxed whitespace-pre tab-4"></pre>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // ==================================================
+        // CONFIGURATION CONSTANTS (Exact match to Python)
+        // ==================================================
+        const AGP_VERSION = "8.13.2";
+        const KOTLIN_VERSION = "2.2.20";
+        const GRADLE_VERSIONS = ["8.9", "8.10", "8.11", "8.12", "8.13"];
+        const DEFAULT_GRADLE_VERSION = "8.13";
+        const SDK_OPTIONS = [23, 24, 26, 28, 29, 30, 31, 32, 33, 34];
+        const COMPILE_SDK_OPTIONS = [34, 35, 36];
+        const JAVA_VERSION_OPTIONS = [17, 21];
+
+        // Package validation regex matching Python:
+        // r"[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)+"
+        const PACKAGE_REGEX = /^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)+$/;
+
+        // ==================================================
+        // APPLICATION STATE
+        // ==================================================
+        function generateProjectId() {
+            const bytes = new Uint8Array(3);
+            crypto.getRandomValues(bytes);
+            const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+            return `project_${hex}`;
+        }
+
+        const state = {
+            projectId: generateProjectId(),
+            projectType: "Application",
+            appName: "My Android App",
+            packageName: "com.example.myapp",
+            language: "Kotlin",
+            minSdk: 23,
+            compileSdk: 35,
+            targetSdk: 35,
+            javaVersion: 17,
+            gradleVersion: DEFAULT_GRADLE_VERSION,
+            selectedFilePath: null,
+            generatedFiles: []
+        };
+
+        // ==================================================
+        // UTILITIES (Matches Python write_file & html.escape)
+        // ==================================================
+        function formatFileContent(content) {
+            // Matches Python: content.strip() + "\n"
+            return content.trim() + "\n";
+        }
+
+        function escapeHtml(str) {
+            // Matches Python: html.escape(app_name, quote=True)
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#x27;");
+        }
+
+        function showToast(message, type = "success") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            const borderColor = type === "error" ? "border-rose-500/40 bg-rose-950/90 text-rose-200" : "border-emerald-500/40 bg-slate-900/95 text-emerald-300";
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border ${borderColor} shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-200`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateY(6px)";
+                setTimeout(() => toast.remove(), 200);
+            }, 2400);
+        }
+
+        function copyTextToClipboard(text, successMsg) {
+            const textarea = document.createElement("textarea");
+            textarea.value = text;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand("copy");
+                showToast(successMsg);
+            } catch (err) {
+                showToast("Failed to copy to clipboard", "error");
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+        // ==================================================
+        // ANDROID SOURCE GENERATORS (Exact Python Output)
+        // ==================================================
+        function generateKotlinActivity(packageName, appName) {
+            return `package ${packageName}
+
+import android.app.Activity
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.TextView
+
+class MainActivity : Activity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val textView = TextView(this).apply {
+            text = "Welcome to ${appName}"
+            textSize = 24f
+            gravity = Gravity.CENTER
+        }
+
+        setContentView(textView)
+    }
+}
+`;
+        }
+
+        function generateJavaActivity(packageName, appName) {
+            return `package ${packageName};
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.TextView;
+
+public class MainActivity extends Activity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        TextView textView = new TextView(this);
+
+        textView.setText("Welcome to ${appName}");
+        textView.setTextSize(24);
+        textView.setGravity(Gravity.CENTER);
+
+        setContentView(textView);
+    }
+}
+`;
+        }
+
+        // ==================================================
+        // PROJECT GENERATOR (Exact Python Output)
+        // ==================================================
+        function buildProjectFiles() {
+            const {
+                projectId,
+                appName,
+                projectType,
+                language,
+                packageName,
+                minSdk,
+                compileSdk,
+                targetSdk,
+                javaVersion,
+                gradleVersion
+            } = state;
+
+            const moduleName = projectType === "Application" ? "app" : "library";
+            const packagePath = packageName.replace(/\./g, "/");
+            const escapedName = escapeHtml(appName);
+
+            const files = [];
+            const addFile = (path, content) => {
+                files.push({
+                    path,
+                    content: formatFileContent(content)
+                });
+            };
+
+            // 1. ROOT SETTINGS: {project_id}/settings.gradle.kts
+            addFile(
+                `${projectId}/settings.gradle.kts`,
+                `pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(
+        RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    )
+
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "${projectId}"
+
+include(":${moduleName}")
+`
+            );
+
+            // 2. ROOT BUILD GRADLE: {project_id}/build.gradle.kts
+            const androidPlugin = projectType === "Application" ?
+                "com.android.application" :
+                "com.android.library";
+
+            let rootPlugins = `plugins {
+    id("${androidPlugin}") version "${AGP_VERSION}" apply false
+`;
+            if (language === "Kotlin") {
+                rootPlugins += `    id("org.jetbrains.kotlin.android") version "${KOTLIN_VERSION}" apply false\n`;
+            }
+            rootPlugins += `}\n`;
+
+            addFile(`${projectId}/build.gradle.kts`, rootPlugins);
+
+            // 3. GRADLE PROPERTIES: {project_id}/gradle.properties
+            addFile(
+                `${projectId}/gradle.properties`,
+                `org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+org.gradle.parallel=true
+android.useAndroidX=true
+kotlin.code.style=official
+`
+            );
+
+            // 4. MODULE BUILD GRADLE: {project_id}/{module_name}/build.gradle.kts
+            let appPlugins = `plugins {
+    id("${androidPlugin}")
+`;
+            if (language === "Kotlin") {
+                appPlugins += `    id("org.jetbrains.kotlin.android")\n`;
+            }
+            appPlugins += `}\n`;
+
+            let appBuild = `${appPlugins}
+
+android {
+    namespace = "${packageName}"
+
+    compileSdk = ${compileSdk}
+
+    defaultConfig {
+`;
+
+            if (projectType === "Application") {
+                appBuild += `        applicationId = "${packageName}"
+
+        minSdk = ${minSdk}
+        targetSdk = ${targetSdk}
+
+        versionCode = 1
+        versionName = "1.0"
+`;
+            } else {
+                appBuild += `        minSdk = ${minSdk}
+`;
+            }
+
+            appBuild += `    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_${javaVersion}
+        targetCompatibility = JavaVersion.VERSION_${javaVersion}
+    }
+`;
+
+            if (language === "Kotlin") {
+                appBuild += `    kotlinOptions {
+        jvmTarget = "${javaVersion}"
+    }
+`;
+            }
+
+            appBuild += `}\n`;
+
+            addFile(`${projectId}/${moduleName}/build.gradle.kts`, appBuild);
+
+            // 5. ANDROID MANIFEST: {project_id}/{module_name}/src/main/AndroidManifest.xml
+            let manifest = "";
+            if (projectType === "Application") {
+                manifest = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:label="${escapedName}"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+    </application>
+
+</manifest>
+`;
+            } else {
+                manifest = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application />
+
+</manifest>
+`;
+            }
+
+            addFile(`${projectId}/${moduleName}/src/main/AndroidManifest.xml`, manifest);
+
+            // 6. MAIN SOURCE FILE: {project_id}/{module_name}/src/main/java/{package_path}/{filename}.{extension}
+            let sourceCode = "";
+            let extension = "";
+            let filename = "";
+
+            if (projectType === "Application") {
+                if (language === "Kotlin") {
+                    sourceCode = generateKotlinActivity(packageName, appName);
+                    extension = "kt";
+                    filename = "MainActivity";
+                } else {
+                    sourceCode = generateJavaActivity(packageName, appName);
+                    extension = "java";
+                    filename = "MainActivity";
+                }
+            } else {
+                if (language === "Kotlin") {
+                    sourceCode = `package ${packageName}
+
+object LibraryInfo {
+    const val NAME = "${escapedName}"
+    const val VERSION = "1.0"
+}
+`;
+                    extension = "kt";
+                    filename = "LibraryInfo";
+                } else {
+                    sourceCode = `package ${packageName};
+
+public final class LibraryInfo {
+    public static final String NAME = "${escapedName}";
+    public static final String VERSION = "1.0";
+
+    private LibraryInfo() {
+        // Private constructor to prevent instantiation
+    }
+}
+`;
+                    extension = "java";
+                    filename = "LibraryInfo";
+                }
+            }
+
+            addFile(
+                `${projectId}/${moduleName}/src/main/java/${packagePath}/${filename}.${extension}`,
+                sourceCode
+            );
+
+            // 7. GITHUB ACTIONS YAML: .github/workflows/{project_id}.yaml
+            const artifactExt = projectType === "Application" ? "apk" : "aar";
+            const artifactName = `${projectId}-${artifactExt}`;
+
+            const workflowYaml = `name: Build ${projectId}
+
+on:
+  push:
+    paths:
+      - '${projectId}/**'
+      - '.github/workflows/${projectId}.yaml'
+
+  pull_request:
+    paths:
+      - '${projectId}/**'
+      - '.github/workflows/${projectId}.yaml'
+
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Android ${projectType}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java ${javaVersion}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '${javaVersion}'
+
+      - name: Setup Gradle (No Wrapper)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '${gradleVersion}'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-${compileSdk} build-tools;${compileSdk}.0.0'
+
+      - name: Build Debug ${artifactExt.toUpperCase()}
+        run: gradle -p ${projectId} :${moduleName}:assembleDebug --info --stacktrace
+
+      - name: Upload ${artifactExt.toUpperCase()}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${artifactName}
+          path: ${projectId}/${moduleName}/build/outputs/${artifactExt}/debug/*.${artifactExt}
+          if-no-files-found: error
+`;
+
+            addFile(`.github/workflows/${projectId}.yaml`, workflowYaml);
+
+            return files;
+        }
+
+        function buildSummaryText() {
+            const {
+                projectId,
+                projectType,
+                appName,
+                language,
+                packageName,
+                minSdk,
+                compileSdk,
+                targetSdk,
+                javaVersion,
+                gradleVersion
+            } = state;
+
+            const lines = [
+                "=============================================",
+                "       PROJECT GENERATED SUCCESSFULLY",
+                "=============================================",
+                `Project ID    : ${projectId}`,
+                `Project Type  : ${projectType}`,
+                `Name          : ${appName.trim() || "(empty)"}`,
+                `Language      : ${language}`,
+                `Package       : ${packageName}`,
+                `Minimum SDK   : ${minSdk}`,
+                `Compile SDK   : ${compileSdk}`
+            ];
+
+            if (projectType === "Application") {
+                lines.push(`Target SDK    : ${targetSdk}`);
+            }
+
+            lines.push(
+                `Java Version  : ${javaVersion}`,
+                `Gradle Version: ${gradleVersion}`,
+                `Project Path  : ./${projectId}`,
+                `Workflow      : .github/workflows/${projectId}.yaml`,
+                "============================================="
+            );
+
+            return lines.join("\n");
+        }
+
+        // ==================================================
+        // UI RENDERING & STATE SYNCHRONIZATION
+        // ==================================================
+        function populateStaticSelects() {
+            const minSdkSelect = document.getElementById("select-min-sdk");
+            minSdkSelect.innerHTML = SDK_OPTIONS.map(sdk =>
+                `<option value="${sdk}">API ${sdk}${sdk === 23 ? " (default)" : ""}</option>`
+            ).join("");
+
+            const compileSdkSelect = document.getElementById("select-compile-sdk");
+            compileSdkSelect.innerHTML = COMPILE_SDK_OPTIONS.map(sdk =>
+                `<option value="${sdk}">API ${sdk}${sdk === 35 ? " (default)" : ""}</option>`
+            ).join("");
+
+            const javaSelect = document.getElementById("select-java-version");
+            javaSelect.innerHTML = JAVA_VERSION_OPTIONS.map(ver =>
+                `<option value="${ver}">Java ${ver}${ver === 17 ? " (default)" : ""}</option>`
+            ).join("");
+
+            const gradleSelect = document.getElementById("select-gradle-version");
+            gradleSelect.innerHTML = GRADLE_VERSIONS.map(ver =>
+                `<option value="${ver}">${ver}${ver === DEFAULT_GRADLE_VERSION ? " (default)" : ""}</option>`
+            ).join("");
+        }
+
+        function syncTargetSdkOptions() {
+            const targetWrapper = document.getElementById("target-sdk-wrapper");
+            const targetSelect = document.getElementById("select-target-sdk");
+
+            if (state.projectType === "Library") {
+                state.targetSdk = state.compileSdk;
+                targetWrapper.classList.add("opacity-45", "pointer-events-none");
+                targetSelect.innerHTML = `<option value="${state.compileSdk}">API ${state.compileSdk} (auto)</option>`;
+                targetSelect.value = String(state.compileSdk);
+                return;
+            }
+
+            targetWrapper.classList.remove("opacity-45", "pointer-events-none");
+            const availableTargets = COMPILE_SDK_OPTIONS.filter(
+                sdk => state.minSdk <= sdk && sdk <= state.compileSdk
+            );
+
+            if (!availableTargets.includes(state.targetSdk)) {
+                state.targetSdk = state.compileSdk;
+            }
+
+            targetSelect.innerHTML = availableTargets.map(sdk =>
+                `<option value="${sdk}">API ${sdk}${sdk === state.compileSdk ? " (default)" : ""}</option>`
+            ).join("");
+            targetSelect.value = String(state.targetSdk);
+        }
+
+        function validateInputs() {
+            const trimmedName = state.appName.trim();
+            const isNameValid = trimmedName.length > 0;
+            const isPackageValid = PACKAGE_REGEX.test(state.packageName.trim());
+
+            const nameInput = document.getElementById("input-app-name");
+            const nameError = document.getElementById("error-app-name");
+            if (!isNameValid) {
+                nameInput.classList.add("border-rose-500/70");
+                nameError.classList.remove("hidden");
+            } else {
+                nameInput.classList.remove("border-rose-500/70");
+                nameError.classList.add("hidden");
+            }
+
+            const pkgInput = document.getElementById("input-package-name");
+            const pkgError = document.getElementById("error-package-name");
+            const pkgStatus = document.getElementById("package-status");
+            if (!isPackageValid) {
+                pkgInput.classList.add("border-rose-500/70");
+                pkgError.classList.remove("hidden");
+                pkgStatus.textContent = "Invalid format";
+                pkgStatus.className = "text-xs font-mono text-rose-400";
+            } else {
+                pkgInput.classList.remove("border-rose-500/70");
+                pkgError.classList.add("hidden");
+                pkgStatus.textContent = "Valid package";
+                pkgStatus.className = "text-xs font-mono text-emerald-400";
+            }
+
+            const isValid = isNameValid && isPackageValid;
+            document.getElementById("btn-download-zip").disabled = !isValid;
+            document.getElementById("btn-generate-download").disabled = !isValid;
+
+            return isValid;
+        }
+
+        function renderUI() {
+            // Update Project ID displays
+            document.getElementById("header-project-id").textContent = state.projectId;
+            document.getElementById("mobile-project-id").textContent = state.projectId;
+            document.getElementById("btn-generate-text").textContent = `Generate & Download ${state.projectId}.zip`;
+
+            // Update Project Type buttons
+            document.querySelectorAll(".type-btn").forEach(btn => {
+                const active = btn.dataset.value === state.projectType;
+                btn.className = active ?
+                    "type-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-indigo-500/60 bg-indigo-500/15 text-indigo-200 text-sm font-semibold shadow-sm transition" :
+                    "type-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200 hover:border-slate-700 text-sm font-medium transition";
+            });
+
+            // Update App/Library Name label
+            const nameLabel = document.getElementById("label-app-name");
+            nameLabel.innerHTML = `${state.projectType === "Application" ? "Application Name" : "Library Name"} <span class="text-rose-400">*</span>`;
+
+            // Update Language buttons
+            document.querySelectorAll(".lang-btn").forEach(btn => {
+                const active = btn.dataset.value === state.language;
+                btn.className = active ?
+                    "lang-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-indigo-500/60 bg-indigo-500/15 text-indigo-200 text-sm font-semibold shadow-sm transition" :
+                    "lang-btn flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-800 bg-slate-950/60 text-slate-400 hover:text-slate-200 hover:border-slate-700 text-sm font-medium transition";
+            });
+
+            // Sync selects
+            document.getElementById("select-min-sdk").value = String(state.minSdk);
+            document.getElementById("select-compile-sdk").value = String(state.compileSdk);
+            document.getElementById("select-java-version").value = String(state.javaVersion);
+            document.getElementById("select-gradle-version").value = state.gradleVersion;
+            syncTargetSdkOptions();
+
+            // Validate inputs
+            validateInputs();
+
+            // Build files & summary
+            state.generatedFiles = buildProjectFiles();
+            document.getElementById("summary-output").textContent = buildSummaryText();
+
+            // Ensure selected file exists in generated list
+            if (!state.selectedFilePath || !state.generatedFiles.some(f => f.path === state.selectedFilePath)) {
+                state.selectedFilePath = state.generatedFiles[0].path;
+            }
+
+            // Render file tree list
+            const fileListEl = document.getElementById("file-list");
+            fileListEl.innerHTML = "";
+            state.generatedFiles.forEach(file => {
+                const isSelected = file.path === state.selectedFilePath;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = isSelected ?
+                    "w-full text-left px-2.5 py-2 rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-indigo-200 font-mono text-[11.5px] flex items-start gap-2 transition" :
+                    "w-full text-left px-2.5 py-2 rounded-xl border border-transparent hover:bg-slate-800/70 text-slate-400 hover:text-slate-200 font-mono text-[11.5px] flex items-start gap-2 transition";
+
+                const badgeColor = file.path.endsWith(".yaml") ?
+                    "text-amber-400" :
+                    file.path.endsWith(".kt") ?
+                        "text-purple-400" :
+                        file.path.endsWith(".java") ?
+                            "text-orange-400" :
+                            file.path.endsWith(".xml") ?
+                                "text-emerald-400" :
+                                "text-sky-400";
+
+                btn.innerHTML = `
+          <svg class="w-3.5 h-3.5 mt-0.5 shrink-0 ${badgeColor}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+          <span class="break-all leading-snug">${file.path}</span>
+        `;
+                btn.addEventListener("click", () => {
+                    state.selectedFilePath = file.path;
+                    renderUI();
+                });
+                fileListEl.appendChild(btn);
+            });
+
+            // Render active file content
+            const activeFile = state.generatedFiles.find(f => f.path === state.selectedFilePath) || state.generatedFiles[0];
+            document.getElementById("active-file-path").textContent = activeFile.path;
+            document.getElementById("active-file-size").textContent = `${new Blob([activeFile.content]).size} B`;
+            document.getElementById("code-preview").textContent = activeFile.content;
+        }
+
+        // ==================================================
+        // ZIP EXPORT
+        // ==================================================
+        async function downloadProjectZip() {
+            if (!validateInputs()) {
+                showToast("Please fix validation errors before downloading.", "error");
+                return;
+            }
+
+            if (typeof JSZip === "undefined") {
+                showToast("JSZip failed to load. Check your internet connection.", "error");
+                return;
+            }
+
+            try {
+                const zip = new JSZip();
+                const files = buildProjectFiles();
+
+                for (const file of files) {
+                    zip.file(file.path, file.content);
+                }
+
+                const blob = await zip.generateAsync({
+                    type: "blob"
+                });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = `${state.projectId}.zip`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                showToast(`Downloaded ${state.projectId}.zip (${files.length} files)`);
+            } catch (err) {
+                console.error(err);
+                showToast(`ZIP generation failed: ${err.message}`, "error");
+            }
+        }
+
+        // ==================================================
+        // EVENT LISTENERS
+        // ==================================================
+        function initEvents() {
+            // Project Type
+            document.querySelectorAll(".type-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    state.projectType = btn.dataset.value;
+                    // Auto-switch preview to MainActivity or LibraryInfo if user was viewing source
+                    if (state.selectedFilePath && state.selectedFilePath.includes("/src/main/java/")) {
+                        state.selectedFilePath = null;
+                    }
+                    renderUI();
+                });
+            });
+
+            // Language
+            document.querySelectorAll(".lang-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    state.language = btn.dataset.value;
+                    if (state.selectedFilePath && state.selectedFilePath.includes("/src/main/java/")) {
+                        state.selectedFilePath = null;
+                    }
+                    renderUI();
+                });
+            });
+
+            // App Name
+            document.getElementById("input-app-name").addEventListener("input", (e) => {
+                state.appName = e.target.value;
+                renderUI();
+            });
+
+            // Package Name
+            document.getElementById("input-package-name").addEventListener("input", (e) => {
+                const wasViewingSource = state.selectedFilePath && state.selectedFilePath.includes("/src/main/java/");
+                state.packageName = e.target.value.trim();
+                if (wasViewingSource) {
+                    state.selectedFilePath = null;
+                }
+                renderUI();
+            });
+
+            // Min SDK
+            document.getElementById("select-min-sdk").addEventListener("change", (e) => {
+                state.minSdk = Number(e.target.value);
+                renderUI();
+            });
+
+            // Compile SDK
+            document.getElementById("select-compile-sdk").addEventListener("change", (e) => {
+                const prevCompile = state.compileSdk;
+                state.compileSdk = Number(e.target.value);
+                if (state.targetSdk === prevCompile) {
+                    state.targetSdk = state.compileSdk;
+                }
+                renderUI();
+            });
+
+            // Target SDK
+            document.getElementById("select-target-sdk").addEventListener("change", (e) => {
+                state.targetSdk = Number(e.target.value);
+                renderUI();
+            });
+
+            // Java Version
+            document.getElementById("select-java-version").addEventListener("change", (e) => {
+                state.javaVersion = Number(e.target.value);
+                renderUI();
+            });
+
+            // Gradle Version
+            document.getElementById("select-gradle-version").addEventListener("change", (e) => {
+                state.gradleVersion = e.target.value;
+                renderUI();
+            });
+
+            // Regenerate Project ID
+            const regenHandler = () => {
+                const oldId = state.projectId;
+                state.projectId = generateProjectId();
+                if (state.selectedFilePath) {
+                    state.selectedFilePath = state.selectedFilePath.replace(oldId, state.projectId);
+                }
+                renderUI();
+                showToast(`Generated new ID: ${state.projectId}`);
+            };
+            document.getElementById("btn-regen-id").addEventListener("click", regenHandler);
+            document.getElementById("btn-regen-id-mobile").addEventListener("click", regenHandler);
+
+            // Reset Defaults
+            document.getElementById("btn-reset-defaults").addEventListener("click", () => {
+                state.projectType = "Application";
+                state.appName = "My Android App";
+                state.packageName = "com.example.myapp";
+                state.language = "Kotlin";
+                state.minSdk = 23;
+                state.compileSdk = 35;
+                state.targetSdk = 35;
+                state.javaVersion = 17;
+                state.gradleVersion = DEFAULT_GRADLE_VERSION;
+                state.selectedFilePath = null;
+
+                document.getElementById("input-app-name").value = state.appName;
+                document.getElementById("input-package-name").value = state.packageName;
+                renderUI();
+                showToast("Reset configuration to defaults");
+            });
+
+            // Copy Active File
+            document.getElementById("btn-copy-file").addEventListener("click", () => {
+                const activeFile = state.generatedFiles.find(f => f.path === state.selectedFilePath);
+                if (activeFile) {
+                    copyTextToClipboard(activeFile.content, `Copied ${activeFile.path}`);
+                }
+            });
+
+            // Copy Summary
+            document.getElementById("btn-copy-summary").addEventListener("click", () => {
+                copyTextToClipboard(buildSummaryText(), "Copied summary to clipboard");
+            });
+
+            // Download ZIP buttons
+            document.getElementById("btn-download-zip").addEventListener("click", downloadProjectZip);
+            document.getElementById("btn-generate-download").addEventListener("click", downloadProjectZip);
+        }
+
+        // Bootstrap app
+        populateStaticSelects();
+        initEvents();
+        renderUI();
+    </script>
+</body>
+
+</html>

@@ -1,9 +1,10 @@
 
 package com.KT_kt
 
+import android.app.Activity
+import android.content.res.Configuration
 import android.graphics.Color
 import java.lang.ref.WeakReference
-import android.content.res.Configuration
 
 enum class KtThemeMode {
     DAY,
@@ -22,21 +23,21 @@ internal object KtThemeManager {
     var mode = KtThemeMode.DAY
     private set
 
-    private var activity = WeakReference<KtActivity>(null)
+    private var activity = WeakReference<Activity>(null)
 
     fun register(styles: Map<String, KtStyle>) {
         this.styles.clear()
         this.styles.putAll(styles)
     }
 
-    fun attach(activity: KtActivity) {
+    fun attach(activity: Activity) {
         this.activity = WeakReference(activity)
 
         if (followSystem) {
             syncSystemTheme(activity)
         }
     }
-    private fun syncSystemTheme(activity: KtActivity) {
+    private fun syncSystemTheme(activity: Activity) {
         val nightMode = activity.resources.configuration.uiMode and
         Configuration.UI_MODE_NIGHT_MASK
 
@@ -47,7 +48,7 @@ internal object KtThemeManager {
         }
     }
 
-    fun detach(activity: KtActivity) {
+    fun detach(activity: Activity) {
         if (this.activity.get() === activity) {
             this.activity.clear()
         }
