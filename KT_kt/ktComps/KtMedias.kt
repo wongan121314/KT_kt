@@ -141,10 +141,17 @@ class KtMediaPlayer(
         reset()
         setDataSource(context, uri)
     }
-
     fun play() {
         setOnPreparedListener {
             start()
+        }
+
+        setOnErrorListener { _, what, extra ->
+            android.util.Log.e(
+                "KtMediaPlayer",
+                "Playback error: what=$what, extra=$extra"
+            )
+            true
         }
 
         prepareAsync()

@@ -1,109 +1,250 @@
-
 package com.example.myapp
 
+import android.R.color
+import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.view.Gravity
+import android.widget.TextView
 import com.KT_kt.*
-
-private val files = mutableListOf<Uri>()
 
 class MainActivity : KtComponentActivity() {
 
+    private var audioUri: Uri? = null
+
+    private fun roundedBackground(
+        color: Int,
+        radius: Float
+    ) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius
+    }
+
     override suspend fun onCreateAsync() {
 
-        val server = KtHttpServer()
-        server.register(Server())
+        val songTitle = ktTextView("No song selected").apply {
+            id = stringId("audio_title_txt")
+            textSize = 19f
+            layWidth = FULL
+            layHeight = AUTO
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(20, 28, 20, 28)
+        }
 
-        ktToast("app started").show()
+        val songSubtitle = ktTextView("Choose an audio file to begin").apply {
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            layWidth = FULL
+            layHeight = AUTO
+        }
+
+        val selectButton = ktButton("＋   CHOOSE MUSIC").apply {
+            id = stringId("select_btn")
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            background = roundedBackground(
+                Color.rgb(48, 53, 68), 28f
+            )
+            setPadding(24, 18, 24, 18)
+
+            setOnClickListener {
+                ktIntent().apply {
+                    pickFile("audio/*")
+
+                    setOnResultListener { result ->
+                        result.uri?.let { uri ->
+                            audioUri = uri
+
+                            songTitle.text =
+                            uri.lastPathSegment ?: "Selected audio"
+
+                            songSubtitle.text = "Ready to play"
+                        }
+                    }
+                }.startForResult()
+            }
+        }
+
+        val playButton = ktButton("▶   PLAY MUSIC").apply {
+            id = stringId("play_btn")
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            background = roundedBackground(
+                Color.rgb(103, 80, 220), 28f
+            )
+            setPadding(24, 20, 24, 20)
+
+            setOnClickListener {
+                val uri = audioUri ?: run {
+                    ktToast("Choose an audio file first").show()
+                    return@setOnClickListener
+                }
+
+                ktIntent(MusicService::class.java) {
+                    action = "play"
+                    putExtra("audio_uri", uri.toString())
+                }.startForegroundService()
+            }
+        }
+
         setContentView(
-            ktConstraintLayout {
-                layHeight = FULL
-                layWidth = FULL
+            ktConstraintLayout().apply {
+                setBackgroundColor(Color.rgb(17, 19, 28))
+                setPadding(24, 40, 24, 24)
 
                 addViews(
-                    ktTextView("""
-                    **Features and concepts used**
 
-                    - `KtComponentActivity`
-                    - `suspend onCreateAsync()`
-                    - `ktTextView` and `ktButton`
-                    - `.uriToFile()`
-                    - `ktIntent` and `filePicker`
-                    - `KtHttpServer`
-                    - `@Http.get` route annotations
-                    - `KtHttpResponse` and `KtHttpBinaryResponse`
-
-                    **What the app demonstrates:**
-                    - Building an Android UI using your custom Kotlin framework.
-                    - Selecting files using the file picker.
-                    - Converting Android content URIs into local files.
-                    - Creating HTTP endpoints.
-                    - Serving selected files through an HTTP server for browser access.
-                    """).apply {
-                        id = stringId("txt")
+                    ktTextView("YOUR MUSIC").apply {
+                        id = stringId("player_title")
+                        textSize = 25f
+                        setTextColor(Color.WHITE)
+                        setTypeface(null, Typeface.BOLD)
+                        gravity = Gravity.CENTER
+                        startToStart = PARENT_ID
+                        endToEnd = PARENT_ID
                         topToTop = PARENT_ID
-                        startToStart = PARENT_ID
-                        endToEnd = PARENT_ID
-
-                        setTextColor(Color.CYAN)
                     },
-                    ktButton("select audio file and start a local server").apply {
-                        id = stringId("btn")
-                        topToBottom = stringId("txt")
+
+                    ktTextView("A simple place for your favourite sounds").apply {
+                        id = stringId("player_subtitle")
+                        textSize = 13f
+                        setTextColor(Color.LTGRAY)
+                        gravity = Gravity.CENTER
                         startToStart = PARENT_ID
                         endToEnd = PARENT_ID
-                        bottomToBottom = PARENT_ID
+                        topToBottom = stringId("player_title")
+                    },
 
-                        setOnClickListener {
-                            ktIntent {
-                                pickFile("audio/*")
+                    ktConstraintLayout().apply {
+                        id = stringId("song_card")
 
-                                setOnResultListener { result ->
-                                    ktToast(result.uris.count().toString()).show()
-                                    files.addAll(result.uris)
-                                }
-                            }.startForResult()
-                            server.start(8000)
-                        }
+                        layWidth = FULL
+                        layHeight = AUTO // This is the important change.
+
+                        setBackground(
+                            roundedBackground(
+                                Color.rgb(30, 33, 46), 28f
+                            )
+                        )
+
+                        setPadding(12, 24, 12, 24)
+
+                        addViews(
+                            songTitle.apply {
+                                startToStart = PARENT_ID
+                                endToEnd = PARENT_ID
+                                topToTop = PARENT_ID
+                            },
+                            songSubtitle.apply {
+                                id = stringId("song_subtitle")
+                                startToStart = PARENT_ID
+                                endToEnd = PARENT_ID
+                                topToBottom = stringId("audio_title_txt")
+                            }
+                        )
+
+                        startToStart = PARENT_ID
+                        endToEnd = PARENT_ID
+                        topToBottom = stringId("player_subtitle")
+                    },
+
+                    selectButton.apply {
+                        startToStart = PARENT_ID
+                        endToEnd = PARENT_ID
+                        topToBottom = stringId("song_card")
+                    },
+
+                    playButton.apply {
+                        startToStart = PARENT_ID
+                        endToEnd = PARENT_ID
+                        topToBottom = stringId("select_btn")
                     }
                 )
             }
         )
-
     }
 }
+class MusicService : KtService() {
 
-class Server {
+    private lateinit var mp: KtMediaPlayer
+    private lateinit var nt: KtNotification
 
-    @Http.get("/")
-    fun main(): KtHttpResponse {
-        return KtHttpResponse(
-            body = """
-                <h1 style="color:red">Audio Player</h1>
-                <hr/>
-                <u>Hello again</u>
-                <br/><br/>
-                    
-                <audio controls>
-                    <source src="/audio" type="audio/mpeg">
-                    Your browser does not support audio.
-                </audio>
-                <br/>
-                <a href="/audio" target="_blank" download>Open audio</a>
-            """.trimIndent(),
-            contentType = "text/html; charset=utf-8"
-        )
+    override fun onCreate() {
+        super.onCreate()
+
+        nt = ktNotification()
+        mp = ktMediaPlayer()
+
+        val notificationView = ktColumnRemote().apply {
+            setBackgroundColor(Color.BLACK)
+            addView(
+                ktTextViewRemote("NOW PLAYING").apply {
+                    setTextColor(Color.GRAY)
+                    setTextSize(11f)
+                }
+            )
+            val notificationView = ktColumnRemote().apply {
+                setBackgroundColor(Color.BLACK)
+
+                addView(ktTextViewRemote("Music Player").apply {
+                        setTextColor(Color.WHITE)
+                        //setTextSize(18f)
+                })
+
+                addView(ktTextViewRemote("Your music is playing").apply {
+                        setTextColor(Color.GREEN)
+                        //setTextSize(13f)
+                })
+
+                addView(
+                    ktButtonRemote("■  STOP").apply {
+                        setTextColor(Color.WHITE)
+                        setOnClickListener(
+                            ktPendingIntent(
+                                ktIntent(MusicService::class.java) {
+                                    action = "stop"
+                                }
+                            )
+                        )
+                    }
+                )
+            }
+
+            nt.setCustomView(notificationView)
+        }
     }
 
-    @Http.get("/audio")
-    fun audio(): KtHttpBinaryResponse {
-        val file = files[0].uriToFile()!!
+    override fun onIntent(intent: Intent) {
+        when (intent.action) {
 
-        return KtHttpBinaryResponse(
-            bytes = file.readBytes(),
-            contentType = "audio/mpeg",
-            fileName = file.name,
-            disposition = "inline"
-        )
+            "play" -> {
+                val uri = intent.getStringExtra("audio_uri")
+                ?: return
+
+                nt.showForeground()
+
+                mp.setFile(Uri.parse(uri))
+                mp.isLooping = true
+                mp.play()
+            }
+
+            "stop" -> {
+                try {
+                    mp.stop()
+                } catch (_: IllegalStateException) {
+                    // Player was not ready or was already stopped.
+                }
+
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
     }
 }

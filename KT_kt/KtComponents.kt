@@ -480,29 +480,29 @@ inline fun <reified T : View> Activity.getViewById(
 }
 //---
 
-fun Context.ktUriTOFileName(uri: Uri): String? {
+// fun Context.ktUriTOFileName(uri: Uri): String? {
 
-    contentResolver.query(
-        uri,
-        arrayOf(OpenableColumns.DISPLAY_NAME),
-        null,
-        null,
-        null
-    )?.use { cursor ->
+//     contentResolver.query(
+//         uri,
+//         arrayOf(OpenableColumns.DISPLAY_NAME),
+//         null,
+//         null,
+//         null
+//     )?.use { cursor ->
 
-        if (cursor.moveToFirst()) {
-            val index = cursor.getColumnIndex(
-                OpenableColumns.DISPLAY_NAME
-            )
+//         if (cursor.moveToFirst()) {
+//             val index = cursor.getColumnIndex(
+//                 OpenableColumns.DISPLAY_NAME
+//             )
 
-            if (index != -1) {
-                return cursor.getString(index)
-            }
-        }
-    }
+//             if (index != -1) {
+//                 return cursor.getString(index)
+//             }
+//         }
+//     }
 
-    return null
-}
+//     return null
+// }
 
 class UseState<T>(initial: T) {
 
@@ -972,241 +972,3 @@ fun <T> Spinner.setItems(items: List<T>) {
 }
 
 //---
-
-// class KtHttpServer {
-
-//     data class Request(
-//         val method: String,
-//         val path: String,
-//         val pathParams: Map<String, String>,
-//         val queryParams: Map<String, String>,
-//         val headers: Map<String, String>,
-//         val body: String
-//     ) {
-//         fun param(name: String): String? = pathParams[name]
-//         fun query(name: String): String? = queryParams[name]
-//         fun json(): JSONObject = JSONObject(body)
-//     }
-
-//     data class Response(
-//         val statusCode: Int = 200,
-//         val statusText: String = "OK",
-//         val contentType: String = "application/json; charset=utf-8",
-//         val body: String = ""
-//     )
-
-//     private data class RouteEntry(
-//         val method: String,
-//         val paramNames: List<String>,
-//         val regex: Regex,
-//         val handler: (Request) -> Any
-//     )
-
-//     private val routes = mutableListOf<RouteEntry>()
-//     private val running = AtomicBoolean(false)
-//     private var serverSocket: ServerSocket? = null
-//     private var pool: ExecutorService? = null
-
-//     fun get(vararg paths: String, handler: (Request) -> Any = { "" }): KtHttpServer {
-//         register("GET", paths, handler)
-//         return this
-//     }
-
-//     fun post(vararg paths: String, handler: (Request) -> Any = { "" }): KtHttpServer {
-//         register("POST", paths, handler)
-//         return this
-//     }
-
-//     fun put(vararg paths: String, handler: (Request) -> Any = { "" }): KtHttpServer {
-//         register("PUT", paths, handler)
-//         return this
-//     }
-
-//     fun delete(vararg paths: String, handler: (Request) -> Any = { "" }): KtHttpServer {
-//         register("DELETE", paths, handler)
-//         return this
-//     }
-
-//     private fun register(method: String, paths: Array<out String>, handler: (Request) -> Any) {
-//         for (raw in paths) {
-//             val normalized = if (raw.startsWith("/")) raw else "/$raw"
-//             val (names, regex) = compileBraceTemplate(normalized)
-//             routes.add(RouteEntry(method, names, regex, handler))
-//         }
-//     }
-
-//     fun start(port: Int = 8080): KtHttpServer {
-//         if (running.getAndSet(true)) return this
-
-//         val socket = ServerSocket(port)
-//         serverSocket = socket
-//         val executor = Executors.newCachedThreadPool()
-//         pool = executor
-
-//         executor.execute {
-//             while (running.get()) {
-//                 try {
-//                     val client = socket.accept()
-//                     executor.execute { handleClient(client) }
-//                 } catch (_: Exception) {
-//                     if (!running.get()) break
-//                 }
-//             }
-//         }
-//         return this
-//     }
-
-//     fun stop() {
-//         running.set(false)
-//         try {
-//             serverSocket?.close()
-//         } catch (_: Exception) {
-//         }
-//         serverSocket = null
-//         pool?.shutdownNow()
-//         pool = null
-//     }
-
-//     private fun handleClient(client: Socket) {
-//         client.use { sock ->
-//             val reader = BufferedReader(InputStreamReader(sock.getInputStream(), Charsets.UTF_8))
-//             val out = sock.getOutputStream()
-
-//             val requestLine = reader.readLine() ?: return
-//             val parts = requestLine.split(" ")
-//             if (parts.size < 2) return
-
-//             val method = parts[0].uppercase()
-//             val fullTarget = parts[1]
-//             val pathOnly = fullTarget.substringBefore("?")
-//             val queryString = if ("?" in fullTarget) fullTarget.substringAfter("?") else ""
-
-//             val headers = mutableMapOf<String, String>()
-//             while (true) {
-//                 val line = reader.readLine() ?: break
-//                 if (line.isEmpty()) break
-//                 val colon = line.indexOf(":")
-//                 if (colon > 0) {
-//                     val key = line.substring(0, colon).trim().lowercase()
-//                     val value = line.substring(colon + 1).trim()
-//                     headers[key] = value
-//                 }
-//             }
-
-//             val contentLength = headers["content-length"]?.toIntOrNull() ?: 0
-//             val body = if (contentLength > 0) {
-//                 val chars = CharArray(contentLength)
-//                 var readTotal = 0
-//                 while (readTotal < contentLength) {
-//                     val n = reader.read(chars, readTotal, contentLength - readTotal)
-//                     if (n < 0) break
-//                     readTotal += n
-//                 }
-//                 String(chars, 0, readTotal)
-//             } else {
-//                 ""
-//             }
-
-//             val matched = routes.firstOrNull { it.method == method && it.regex.matches(pathOnly) }
-//             val response = if (matched != null) {
-//                 val values = matched.regex.matchEntire(pathOnly)!!.groupValues.drop(1)
-//                 val pathParams = matched.paramNames.zip(values).toMap()
-//                 val req = Request(
-//                     method = method,
-//                     path = pathOnly,
-//                     pathParams = pathParams,
-//                     queryParams = parseQuery(queryString),
-//                     headers = headers,
-//                     body = body
-//                 )
-//                 try {
-//                     toResponse(matched.handler(req))
-//                 } catch (e: Exception) {
-//                     Response(
-//                         statusCode = 500,
-//                         statusText = "Internal Server Error",
-//                         body = JSONObject().put("error", e.message ?: "Server error").toString()
-//                     )
-//                 }
-//             } else {
-//                 Response(
-//                     statusCode = 404,
-//                     statusText = "Not Found",
-//                     body = JSONObject().put("error", "Not found: $method $pathOnly").toString()
-//                 )
-//             }
-
-//             writeHttpResponse(out, response)
-//         }
-//     }
-
-//     private fun toResponse(result: Any): Response = when (result) {
-//         is Response -> result
-//         is JSONObject -> Response(body = result.toString())
-//         else -> Response(
-//             contentType = "text/plain; charset=utf-8",
-//             body = result.toString()
-//         )
-//     }
-
-//     private fun writeHttpResponse(out: OutputStream, res: Response) {
-//         val bytes = res.body.toByteArray(Charsets.UTF_8)
-//         val rawHeaders = buildString {
-//             append("HTTP/1.1 ${res.statusCode} ${res.statusText}\r\n")
-//             append("Content-Type: ${res.contentType}\r\n")
-//             append("Content-Length: ${bytes.size}\r\n")
-//             append("Connection: close\r\n")
-//             append("\r\n")
-//         }
-//         out.write(rawHeaders.toByteArray(Charsets.ISO_8859_1))
-//         out.write(bytes)
-//         out.flush()
-//     }
-
-//     private fun parseQuery(query: String): Map<String, String> {
-//         if (query.isEmpty()) return emptyMap()
-//         return query.split("&")
-//         .mapNotNull { pair ->
-//             val idx = pair.indexOf("=")
-//             if (idx <= 0) null
-//             else pair.substring(0, idx) to pair.substring(idx + 1)
-//         }
-//         .toMap()
-//     }
-
-//     private fun compileBraceTemplate(template: String): Pair<List<String>, Regex> {
-//         val paramNames = mutableListOf<String>()
-//         val tokenRegex = Regex("\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}")
-//         val builder = StringBuilder("^")
-//         var lastIndex = 0
-
-//         for (match in tokenRegex.findAll(template)) {
-//             builder.append(Regex.escape(template.substring(lastIndex, match.range.first)))
-//             paramNames.add(match.groupValues[1])
-//             builder.append("([^/]+)")
-//             lastIndex = match.range.last + 1
-//         }
-//         builder.append(Regex.escape(template.substring(lastIndex)))
-//         builder.append("$")
-
-//         return paramNames to Regex(builder.toString())
-//     }
-
-//     override fun equals(other: Any?): Boolean {
-//         if (this === other) return true
-//         if (other !is KtHttpServer) return false
-//         if (routes != other.routes) return false
-//         if (running != other.running) return false
-//         if (serverSocket != other.serverSocket) return false
-//         if (pool != other.pool) return false
-//         return true
-//     }
-
-//     override fun hashCode(): Int {
-//         var result = (routes?.hashCode() ?: 0)
-//         result = 31 * result + (running?.hashCode() ?: 0)
-//         result = 31 * result + (serverSocket?.hashCode() ?: 0)
-//         result = 31 * result + (pool?.hashCode() ?: 0)
-//         return result
-//     }
-// }

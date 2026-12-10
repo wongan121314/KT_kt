@@ -4,6 +4,8 @@ package com.KT_kt
 
 import android.app.Activity
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -14,6 +16,9 @@ import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.launch
 
+private var onIntentListener: ((Intent) -> Unit)? = null
+private var onNewIntentListener: ((Intent) -> Unit)? = null
+
 open class KtActivity : Activity() {
 
     final override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,6 +28,7 @@ open class KtActivity : Activity() {
 
         KtThemeManager.attach(this)
 
+        onIntentListener?.invoke(intent)
         onCreate()
     }
     open fun onCreate() {
@@ -48,6 +54,13 @@ open class KtActivity : Activity() {
         )
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        onIntent(intent)
+        onNewIntentListener?.invoke(intent)
+    }
+    open fun onIntent(intent: Intent) {}
+
 }
 
 open class KtComponentActivity : ComponentActivity() {
@@ -57,26 +70,35 @@ open class KtComponentActivity : ComponentActivity() {
 
         KtContext.context = applicationContext
         KtThemeManager.attach(this)
-
+        onIntentListener?.invoke(intent)
         onCreate()
+        onIntent(intent)
 
         lifecycleScope.launch {
             onCreateAsync()
         }
     }
 
-    open fun onCreate() {
-        // UI initialization
-    }
+    open fun onCreate() {}
 
-    open suspend fun onCreateAsync() {
-        // Asynchronous initialization
+    open suspend fun onCreateAsync() {}
+
+    // Called for the initial Intent
+    open fun onIntent(intent: Intent) {}
+
+    // Called when an existing Activity receives a new Intent
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        onNewIntent(intent)
     }
 
     override fun onDestroy() {
         KtThemeManager.detach(this)
         super.onDestroy()
     }
+
     override fun onActivityResult(
         requestCode: Int,
         resultCode: Int,
@@ -92,28 +114,52 @@ open class KtComponentActivity : ComponentActivity() {
         )
     }
 }
-
 /*
- * service,start a background or foreground service, and call using intents
- */
+* service,start a background or foreground service, and call using intents
+*/
+
 open class KtService : Service() {
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    open fun onIntent(intent: Intent) {}
 
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,
         startId: Int
     ): Int {
-
-        return onStartCommand(intent)
-    }
-
-    open fun onStartCommand(intent: Intent?): Int {
+        intent?.let { onIntent(it) }
         return START_NOT_STICKY
     }
 
+    override fun onBind(intent: Intent): IBinder {
+        TODO("Not yet implemented")
+    }
 }
+
+// open class KtService : Service() {
+
+//     override fun onBind(intent: Intent?): IBinder? = null
+
+//     override fun onStartCommand(
+//         intent: Intent?,
+//         flags: Int,
+//         startId: Int
+//     ): Int {
+
+//         return onStartCommand(intent)
+//     }
+
+//     open fun onStartCommand(intent: Intent?): Int {
+//         return START_NOT_STICKY
+//     }
+
+//     override fun onNewIntent(intent: Intent) {
+//         super.onNewIntent(intent)
+//         onIntent(intent)
+//     }
+//     open fun onIntent(intent: Intent) {}
+
+// }
 
 //--
 
@@ -194,4 +240,31 @@ data class KtActivityResult(
 
     val intent: Intent?
     get() = data
+}
+
+abstract class KtBroadcastReceiver : BroadcastReceiver() {
+
+    final override fun onReceive(
+        context: Context,
+        intent: Intent
+    ) {
+        onIntent(context, intent)
+    }
+
+    open fun onIntent(context: Context, intent: Intent) {}
+}
+
+//---
+//-------testing
+
+fun setOnIntentListener(
+    listener: (Intent) -> Unit
+) {
+    onIntentListener = listener
+}
+
+fun setOnNewIntentListener(
+    listener: (Intent) -> Unit
+) {
+    onNewIntentListener = listener
 }

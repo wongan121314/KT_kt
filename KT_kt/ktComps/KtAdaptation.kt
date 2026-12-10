@@ -39,7 +39,7 @@ class KtAdapter<T>(
     ): View {
         return dropDownRenderer(getItem(position), position)
     }
-    
+
     fun getView(
         block: (item: T, position: Int) -> View
     ): KtAdapter<T> {
@@ -193,30 +193,3 @@ fun <G, C> Context.ktExpandableAdapter(
         children = children
     ).apply(block)
 }
-
-/**
-*
-val adapter = ktAdapter(
-listOf("Apple", "Orange", "Mango")
-) {
-getView { item, position ->
-ktTextView(
-text = "$position - $item",
-size = 18f,
-width = MATCH_PARENT
-)
-}
-}
-*
-Usage val adapter = ktAdapter(
-listOf("Apple", "Orange", "Mango")
-)
-
-adapter.getView { item, position ->
-ktTextView(
-text = "$position - $item",
-size = 18f,
-width = MATCH_PARENT
-)
-}
-*/
