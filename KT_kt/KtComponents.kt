@@ -972,3 +972,21 @@ fun <T> Spinner.setItems(items: List<T>) {
 }
 
 //---
+
+fun View.setLayHeight(height: Int) {
+    layoutParams = layoutParams?.apply {
+        this.height = height
+    }
+}
+
+fun View.getLayHeight(): Int =
+layoutParams?.height ?: 0
+
+fun View.setLayWidth(width: Int) {
+    layoutParams = layoutParams?.apply {
+        this.width = width
+    }
+}
+
+fun View.getLayWidth(): Int =
+layoutParams?.width ?: 0

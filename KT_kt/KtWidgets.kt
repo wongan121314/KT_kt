@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.view.SurfaceView
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStub
@@ -616,6 +618,35 @@ fun Context.ktImageView(
     }
 }
 
+fun Context.ktTextureView(
+    width: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+    height: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+    tag: Any? = null,
+    block: TextureView.() -> Unit = {}
+): TextureView {
+
+    return TextureView(this).apply {
+        this.tag = tag
+        layoutParams = ViewGroup.LayoutParams(width, height)
+
+        block()
+    }
+}
+
+fun Context.ktSurfaceView(
+    width: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+    height: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+    tag: Any? = null,
+    block: SurfaceView.() -> Unit = {}
+): SurfaceView {
+
+    return SurfaceView(this).apply {
+        this.tag = tag
+        layoutParams = ViewGroup.LayoutParams(width, height)
+
+        block()
+    }
+}
 fun Context.ktCheckBox(
     block: CheckBox.() -> Unit = {}
 ): CheckBox {

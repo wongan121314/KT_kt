@@ -1,22 +1,38 @@
 # MAJOR
-    - removed ktDebugger
-    - removed Context.ktUriTOFileName(uri: Uri)
-# MINOR
-    - added setCustomView()  to KtNotification
-    - added ktRemoteView;ktButtonRemote(),ktTextViewRemote(),ktImageButtonRemote(),etc
-    - added  KtBroadcastReceiver() abstract member: onIntent instead of onReCelve
-    - added ktPendingIntent():works on etcbroadcast(),activity() and service()
-    - added .onIntent() . it works on activity ,service and broadcast classes ```override fun onIntent(intent:intent){}```
-# UPDATE
-    - KtService(),  it now used onIntent   instead of onStartCommand
-    - .freezeX:  may be add other options too
-    - put onXxxxAsync alternative method on each lifecycle of the componentsActivity,   service etc
-    - need to work around easy way like css on the drawable to the views
-    - add documentation
-    - updated .play()  for keMediaPlayer to  fall safe on erros
-    - updated KtNotification to support RemoteViews,
+- Renamed `ktClipboard()` to `KtClipboardManager` for clearer and more consistent naming.
+- Renamed `ktNotification()` to `ktNotificationManager()` to better reflect its role as a notification management API.
 
----
+# MINOR
+- Added `setOnClickListener(pendingIntent)` to `KtNotificationManager`, allowing users to define an action when a notification is clicked.
+- Added new Android system manager wrappers:
+  - `ktBluetoothAdapter()` – Bluetooth adapter management.
+  - `ktWifiManager()` – Wi-Fi state and information.
+  - `ktAudioManager()` – audio streams, volume and audio modes.
+  - `ktBatteryManager()` – battery information and status.
+  - `ktSensorManager()` – device sensors and sensor listeners.
+  - `ktLocationManager()` – location providers and location updates.
+  - `ktActivityManager()` – application and system memory information.
+  - `ktNotificationManager()` – notification creation and management.
+  - `KtClipboardManager()` – clipboard content and operations.
+  - `ktVibratorManager()` – device vibration hardware management.
+  - `KtCameraManager()` – camera discovery and information.
+- Added `KtCamera` for camera preview, photo capture and video recording.
+- Added `ktTextureView()` and `ktSurfaceView()` for easier creation of camera preview surfaces.
+- Added generic View layout dimension extensions:
+  - `setLayHeight(height)` – sets a view's layout height.
+  - `getLayHeight()` – retrieves the current layout height.
+  - `setLayWidth(width)` – sets a view's layout width.
+  - `getLayWidth()` – retrieves the current layout width.
+- Added `ktTorch()` for independent flashlight control without opening a camera preview. This is separate from the camera flash functionality provided by `KtCamera`.
+
+# UPDATE
+- Enhanced `ktNotificationManager()` with additional notification capabilities:
+  - `isForeground` – supports displaying notifications for foreground services.
+  - `isHeadsUp` – enables heads-up notification requests.
+  - `setCustomView()` – sets a custom collapsed notification layout.
+  - `setExtraCustomView()` – sets a custom expanded notification layout.
+  - `show()` – displays the configured notification.
+
 
 # NOTE
     androidx.activity:activity-ktx:1.12.3
@@ -27,26 +43,16 @@
     io.ktor:ktor-client-core:3.3.3
 ---
 # TODOS
-    - unify ktIntent and ktPendingIntent
-    
-    
-Priority 1 — Common notification widgets
-1. ktImageButtonRemote()
-2. ktChronometerRemote()
-3. ktTextClockRemote()
-4. ktFrameRemote()
-5. ktGridRemote()
-Priority 2 — Interactive widgets
-6. ktCheckBoxRemote()
-7. ktSwitchRemote()
-8. ktRadioButtonRemote()
-9. ktRadioGroupRemote()
+    - ~~unify ktIntent and ktPendingIntent~~
+    - update Docs to current version
+    - add listeners from sensors e.g setOnTiltListerner etc 
+    - add listeners to more classes like ktLocationManager,ktBatteryManager
+    - ~~combine ktPending/intents in one file~~
+    - ~~combine KtHttpServer and Client~~
 
-Priority 3 — Collection and advanced layouts
-10. ktListViewRemote()
-11. ktGridViewRemote()
-12. ktViewFlipperRemote()
-13. ktStackRemote()
-14. ktAdapterViewFlipperRemote()
 
-One distinction: Android's RemoteViews supports these classes, but some collection features have additional restrictions and are primarily designed for app widgets. We should test each one in an actual notification before including it as a supported KT_kt feature.    
+
+
+"C:\Program Files\Microvirt\MEmu\adb.exe" devices
+"C:\Program Files\Microvirt\MEmu\adb.exe" logcat -C
+"C:\Program Files\Microvirt\MEmu\adb.exe" logcat -v time > "%USERPROFILE%\Desktop\ktcamera-crash.txt"
